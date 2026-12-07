@@ -147,6 +147,27 @@
             android:minHeight="40dp" />
     </LinearLayout>
 
+    <!-- FinalTerm 자유기능 F3(Client): 오늘의 음료 섭취 요약 카드 (Service의 intake-today API 조회 결과 표시) -->
+    <LinearLayout
+        android:id="@+id/intakeSummaryCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/bg_search_field"
+        android:layout_marginStart="18dp"
+        android:layout_marginEnd="18dp"
+        android:layout_marginTop="14dp"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/intakeSummaryText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/color_text_primary"
+            android:textSize="14sp"
+            android:text="오늘의 음료 섭취 기록을 불러오는 중..." />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/statusText"
         android:layout_width="match_parent"

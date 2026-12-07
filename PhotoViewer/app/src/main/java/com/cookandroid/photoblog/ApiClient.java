@@ -303,6 +303,72 @@ public final class ApiClient {
         return result;
     }
 
+    // --- FinalTerm 자유기능 F3(Client): 오늘 음료 섭취 통계 조회 ---
+    // Edge(changedetection.py)가 컵/병의 등장->사라짐을 감지해 Service(F2, /api_root/IntakeEvent/)로
+    // 보낸 기록을, 여기서는 /api_root/intake-today/ 로 집계만 받아와서 보여준다 (쓰기 없음, 읽기 전용).
+    public static class IntakeStats {
+        public int count;
+        public boolean warn;
+        public int warnThreshold;
+        public String lastIntakeAt;
+        public String lastDrinkType;
+        public String error;
+    }
+
+    // 순수 함수로 분리: 안드로이드 프레임워크 없이도 로컬 JUnit(app/src/test)에서 바로 테스트 가능.
+    public static String intakeStatsUrl(String baseUrl) {
+        return baseUrl.replaceAll("/+$", "") + "/api_root/intake-today/";
+    }
+
+    public static IntakeStats fetchIntakeStats(String baseUrl) {
+        IntakeStats result = new IntakeStats();
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(intakeStatsUrl(baseUrl));
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(6000);
+            connection.setReadTimeout(6000);
+
+            int code = connection.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                result.error = "섭취 통계 조회 실패 (HTTP " + code + ")";
+                return result;
+            }
+            String body = readAll(connection.getInputStream());
+            result = parseIntakeStats(new JSONObject(body));
+        } catch (Exception e) {
+            Log.e(TAG, "fetchIntakeStats 실패", e);
+            result.error = "섭취 통계 조회 실패: " + e.getMessage();
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+        return result;
+    }
+
+    // JSON 파싱만 떼어낸 순수 함수 (테스트 용이성을 위해 네트워크 호출과 분리)
+    public static IntakeStats parseIntakeStats(JSONObject o) throws JSONException {
+        IntakeStats s = new IntakeStats();
+        s.count = o.optInt("count", 0);
+        s.warn = o.optBoolean("warn", false);
+        s.warnThreshold = o.optInt("warn_threshold", 4);
+        s.lastIntakeAt = o.isNull("last_intake_at") ? null : o.optString("last_intake_at", null);
+        s.lastDrinkType = o.isNull("last_drink_type") ? null : o.optString("last_drink_type", null);
+        return s;
+    }
+
+    // 요약 문구 생성도 순수 함수로 분리 (UI 코드 없이 JUnit으로 문구 검증 가능)
+    public static String formatIntakeSummary(IntakeStats stats) {
+        if (stats.count == 0) {
+            return "오늘 아직 기록된 음료 섭취가 없어요.";
+        }
+        String base = "오늘 " + stats.count + "잔째 마셨어요";
+        if (stats.warn) {
+            return base + " · 카페인/수분 섭취가 많아요, 잠시 쉬어가는 건 어떨까요?";
+        }
+        return base + ".";
+    }
+
     private static void writeFormField(DataOutputStream out, String boundary, String name, String value) throws IOException {
         out.writeBytes("--" + boundary + "\r\n");
         out.writeBytes("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n");
