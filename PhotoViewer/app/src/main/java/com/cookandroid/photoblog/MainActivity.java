@@ -61,7 +61,6 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
     private CheckBox favoriteFilterCheck;
     private Spinner sortSpinner;
     private Button btnLoadMore;
-    private TextView intakeSummaryText;  // FinalTerm F3: 오늘의 음료 섭취 요약 카드
 
     private final List<PostItem> allItems = new ArrayList<>();
     private final List<PostItem> displayedItems = new ArrayList<>();
@@ -105,7 +104,6 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
         favoriteFilterCheck = findViewById(R.id.favoriteFilterCheck);
         sortSpinner = findViewById(R.id.sortSpinner);
         btnLoadMore = findViewById(R.id.btnLoadMore);
-        intakeSummaryText = findViewById(R.id.intakeSummaryText);  // FinalTerm F3
 
         ArrayAdapter<String> sortAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, SORT_LABELS);
@@ -122,7 +120,7 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
             }
         });
 
-        findViewById(R.id.btnSync).setOnClickListener(v -> { syncFromServer(true); loadIntakeStats(); });
+        findViewById(R.id.btnSync).setOnClickListener(v -> syncFromServer(true));
         findViewById(R.id.btnUpload).setOnClickListener(v -> onClickUpload());
         findViewById(R.id.btnSettings).setOnClickListener(v -> SettingsDialog.show(this, prefs, () -> {
             adapter.setCurrentUsername(prefs.getUsername());
@@ -135,26 +133,6 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
 
         // 최초 진입: 네트워크 동기화를 시도하되, 실패하면 오프라인 캐시를 보여준다 (#14-3)
         syncFromServer(true);
-        loadIntakeStats();  // FinalTerm F3: 오늘의 음료 섭취 요약 카드 최초 로드
-    }
-
-    // FinalTerm 자유기능 F3(Client, 신규): Service(F2)의 intake-today API를 조회해
-    // '오늘 몇 잔째'를 요약 카드에 보여준다. 쓰기 없이 읽기만 하므로 실패해도 사진 목록 동작에는 영향 없음.
-    private void loadIntakeStats() {
-        String baseUrl = prefs.getServerAddress();
-        executorService.execute(() -> {
-            ApiClient.IntakeStats stats = ApiClient.fetchIntakeStats(baseUrl);
-            handler.post(() -> {
-                if (stats.error != null) {
-                    intakeSummaryText.setText("오늘의 음료 섭취 기록을 불러오지 못했습니다.");
-                    intakeSummaryText.setTextColor(getColor(R.color.color_text_secondary));
-                    return;
-                }
-                intakeSummaryText.setText(ApiClient.formatIntakeSummary(stats));
-                intakeSummaryText.setTextColor(
-                        stats.warn ? getColor(R.color.color_error) : getColor(R.color.color_text_primary));
-            });
-        });
     }
 
     // #7,#8,#9 Server/Client 연동 테스트 + #14-1 검색/정렬/페이지네이션 + #14-3 오프라인 캐시
