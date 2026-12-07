@@ -5,7 +5,6 @@ from . import views
 
 router = routers.DefaultRouter()
 router.register('Post', views.PostViewSet)
-router.register('IntakeEvent', views.IntakeEventViewSet)  # FinalTerm F2: 음료 섭취 이벤트 CRUD
 
 urlpatterns = [
     path('', views.post_list, name='post_list'),
@@ -17,5 +16,4 @@ urlpatterns = [
     path('api_root/', include(router.urls)),
     path('api_root/login/', obtain_auth_token, name='api_login'),
     path('api_root/me/', views.me, name='api_me'),
-    path('api_root/intake-today/', views.intake_today_stats, name='intake_today_stats'),  # FinalTerm F2: 오늘 섭취 통계
 ]

@@ -2,12 +2,12 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from django.db.models import Count
 from datetime import timedelta
-from .models import Post, IntakeEvent
+from .models import Post
 from .forms import PostForm
 from rest_framework import viewsets, filters, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from .serializers import PostSerializer, IntakeEventSerializer
+from .serializers import PostSerializer
 from .permissions import IsAuthorOrReadOnly
 
 
@@ -96,35 +96,4 @@ def stats(request):
         'by_title': by_title,
         'recent': recent,
         'last_24h': last_24h,
-    })
-
-
-# FinalTerm 자유기능 F2(Service): 음료 섭취 이벤트 API
-# Edge(changedetection.py)가 컵/병의 '등장 -> 사라짐'을 섭취 1건으로 판정할 때마다 여기로 전송한다.
-class IntakeEventViewSet(viewsets.ModelViewSet):
-    queryset = IntakeEvent.objects.all()
-    serializer_class = IntakeEventSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [filters.OrderingFilter]
-    ordering_fields = ['created_date', 'duration_seconds']
-    ordering = ['-created_date']
-
-    def perform_create(self, serializer):
-        serializer.save(author=self.request.user, created_date=timezone.now())
-
-
-# FinalTerm 자유기능 F2(Service): 오늘 섭취 횟수/시간대 통계 API (Android 클라이언트 F3 화면이 호출)
-@api_view(['GET'])
-def intake_today_stats(request):
-    today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    events = IntakeEvent.objects.filter(created_date__gte=today_start).order_by('created_date')
-    count = events.count()
-    last_event = events.last()
-    return Response({
-        'date': today_start.date().isoformat(),
-        'count': count,
-        'last_intake_at': last_event.created_date.isoformat() if last_event else None,
-        'last_drink_type': last_event.drink_type if last_event else None,
-        'warn_threshold': 4,
-        'warn': count >= 4,  # F3 클라이언트가 이 값을 보고 경고 화면을 보여줄지 결정
     })
