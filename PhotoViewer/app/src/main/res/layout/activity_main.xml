@@ -22,7 +22,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="포토블로그"
+            android:text="포토블로그 · 내 자리 지킴이"
             android:textColor="@color/color_primary"
             android:textSize="22sp"
             android:textStyle="bold" />
