@@ -29,7 +29,11 @@ class ChangeDetection:
     text = ''
 
     # FinalTerm 자유기능(Edge): 도난/분실 감시 대상 클래스 (YOLOv5 COCO 사전학습 클래스 그대로 재사용, 추가 학습 불필요)
-    WATCHED_CLASSES = {'laptop', 'backpack', 'cell phone'}
+    WATCHED_CLASSES = {'laptop', 'backpack', 'handbag', 'cell phone'}
+    # FinalTerm 오류 수정: 실제 웹캠 테스트 중 같은 가방을 YOLO가 프레임마다
+    # 'backpack' 또는 'handbag'로 다르게 인식해, backpack 단일 클래스만 감시하면
+    # 'handbag'로 잡힌 순간 사라져도 도난 판정이 시작되지 않는 문제가 있었음.
+    # handbag도 감시 대상에 추가해 둘 중 어느 쪽으로 인식되든 추적되게 함.
     PERSON_CLASS = 'person'
     RETURN_TIMEOUT_SECONDS = 5  # 물건이 사라진 뒤 이 시간 안에 person이 안 돌아오면 '도난 의심'
 
