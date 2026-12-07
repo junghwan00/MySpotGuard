@@ -153,9 +153,17 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
             prefs.stopGuarding();
             refreshGuardStatusText();
             showTheftSummarySince(guardStart);
+            // 지키기 종료 후에는 필터를 풀어 원래 전체 피드로 되돌린다.
+            searchInput.setText("");
+            syncFromServer(true);
         } else {
             prefs.startGuarding();
             refreshGuardStatusText();
+            // 지키는 동안은 기존 검색 기능(#14-1)을 "도난 의심"으로 걸어서, 피드에
+            // 내가 자리 비운 사이의 사건만 보이게 한다 (서버에 새 API를 추가하지
+            // 않고 기존 검색을 재사용 - 계획서의 "공통 기능 재사용" 방향과 일치).
+            searchInput.setText("도난 의심");
+            syncFromServer(true);
             Toast.makeText(this, "지키기 시작! 자리를 비워도 노트북/가방/폰이 사라지면 감지됩니다.", Toast.LENGTH_SHORT).show();
         }
     }
