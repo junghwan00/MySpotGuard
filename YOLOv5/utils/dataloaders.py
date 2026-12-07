@@ -407,7 +407,17 @@ class LoadStreams:
             self.frames[i] = max(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), 0) or float("inf")  # infinite stream fallback
             self.fps[i] = max((fps if math.isfinite(fps) else 0) % 100, 0) or 30  # 30 FPS fallback
 
-            _, self.imgs[i] = cap.read()  # guarantee first frame
+            # [FinalTerm 버그 수정] macOS 내장 웹캠(AVFoundation)은 cv2.VideoCapture()로 연 직후
+            # 바로 cap.read()를 호출하면 캡처 세션이 아직 준비되지 않아 (ret=False, frame=None)을
+            # 반환하는 경우가 있다. 원래 주석은 "guarantee first frame"이라고 되어 있지만 실제로는
+            # 보장되지 않아서, 유효한 프레임을 받을 때까지 아주 짧게 재시도한다.
+            ok, self.imgs[i] = cap.read()
+            retry = 0
+            while (not ok or self.imgs[i] is None) and retry < 30:
+                time.sleep(0.1)
+                ok, self.imgs[i] = cap.read()
+                retry += 1
+            assert ok and self.imgs[i] is not None, f"{st}첫 프레임을 받지 못했습니다 (웹캠 초기화 실패)"
             self.threads[i] = Thread(target=self.update, args=([i, cap, s]), daemon=True)
             LOGGER.info(f"{st} Success ({self.frames[i]} frames {w}x{h} at {self.fps[i]:.2f} FPS)")
             self.threads[i].start()

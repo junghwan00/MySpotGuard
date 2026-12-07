@@ -7,6 +7,7 @@ __pycache__/
 *.so
 
 media/images/2026/
+media/intake/
 
 # Distribution / packaging
 .Python
