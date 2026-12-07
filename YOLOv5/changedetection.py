@@ -76,7 +76,11 @@ class ChangeDetection:
         self.result_prev = detected_current[:]  # 객체 검출 상태 저장
 
         if change_flag == 1:
-            self.send(save_dir, image)
+            # FinalTerm 오류/노이즈 수정: 일반 '물건 등장' 알림까지 전부 Discord로
+            # 보내면 중요한 '도난 의심' 알림이 묻히고, Discord 쪽에서 429(과다 요청)로
+            # 거부당하는 것도 실제로 관찰됨. 블로그 게시(증거 기록)는 그대로 유지하되,
+            # 실시간 Discord 알림은 '도난 의심'일 때만 보내도록 범위를 좁힘.
+            self.send(save_dir, image, notify_discord=False)
 
         # FinalTerm(Edge, 신규): 사라진 물건들 중 아직 'person'이 안 돌아온 게 timeout을 넘겼는지 확인
         self._check_theft_timeouts(names, detected_current, save_dir)
@@ -108,7 +112,7 @@ class ChangeDetection:
                 self.send_theft_alert(names[i], save_dir, self.disappear_image[i], elapsed)
                 self.theft_fired.add(i)
 
-    def send(self, save_dir, image):
+    def send(self, save_dir, image, notify_discord=True):
         now = datetime.now()
         now_iso = now.isoformat()
 
@@ -135,7 +139,9 @@ class ChangeDetection:
         print('ChangeDetection: 서버 전송 결과', res.status_code, res.text[:200])
 
         # 공통평가 02 - 편의기능#1: 서버 전송 성공 시 Discord로도 실시간 알림
-        if res.status_code == 201:
+        # FinalTerm: notify_discord=False(일반 등장 알림)이면 블로그에는 올리되
+        # Discord 실시간 알림은 '도난 의심' 이벤트에만 한정한다.
+        if res.status_code == 201 and notify_discord:
             discord_notify.send_discord_alert(self.title, self.text, full_path)
 
     def send_theft_alert(self, class_name, save_dir, image, elapsed_seconds):
