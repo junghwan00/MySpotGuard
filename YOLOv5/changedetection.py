@@ -195,12 +195,16 @@ class ChangeDetection:
         if res.status_code == 201 and notify_discord:
             discord_notify.send_discord_alert(self.title, self.text, full_path)
 
+    # FinalTerm 제출 규정(작성 규칙): 테스트 데이터(게시글 제목 등)에 학번 뒤 4자리를
+    # 넣어 본인이 직접 실행한 화면임을 표시한다. 실제 기능과 무관한 제출용 식별 표시이다.
+    STUDENT_ID_SUFFIX = ' (5613)'
+
     def send_theft_alert(self, class_name, save_dir, image, elapsed_seconds):
         """FinalTerm 자유기능(Edge), 신규 메서드.
         감시 대상 물건이 사라진 뒤 RETURN_TIMEOUT_SECONDS 동안 person이 돌아오지 않으면 호출된다.
         기존 send()와 같은 경로(Post API + 성공 시 Discord 웹훅)를 그대로 재사용하되,
         title/text를 '도난 의심'으로 특별히 표시해서 올린다.
         """
-        self.title = '도난 의심: ' + class_name
+        self.title = '도난 의심: ' + class_name + self.STUDENT_ID_SUFFIX
         self.text = '{0} 사라짐 감지 후 {1:.1f}초간 person 미귀환'.format(class_name, elapsed_seconds)
         self.send(save_dir, image)
