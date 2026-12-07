@@ -36,12 +36,19 @@ class ChangeDetection:
     # handbag도 감시 대상에 추가해 둘 중 어느 쪽으로 인식되든 추적되게 함.
     PERSON_CLASS = 'person'
     RETURN_TIMEOUT_SECONDS = 5  # 물건이 사라진 뒤 이 시간 안에 person이 안 돌아오면 '도난 의심'
+    # FinalTerm 오류 수정(실제 웹캠 테스트 중 발견): 물건을 들고 자리를 뜨는 자연스러운 동작은
+    # "물건이 먼저 프레임을 벗어나고 person은 한두 프레임 뒤에 벗어난다" 순서로 일어난다.
+    # 기존 로직은 물건이 사라진 바로 그 프레임에 person이 아직 화면에 있으면 무조건 도난 후보에서
+    # 제외해버려서, 실제로는 자리를 비웠는데도 '도난 의심'이 한 번도 발동하지 않는 문제가 있었다.
+    # person이 "계속" 화면에 있었다고 확정하기 전에 아래 유예시간만큼은 기다려본다.
+    GRACE_PERIOD_SECONDS = 2  # 물건이 사라진 뒤 이 시간 동안은 person이 보여도 섣불리 취소하지 않음
 
     def __init__(self, names):
         self.result_prev = [0 for i in range(len(names))]
         self.disappear_time = {}   # FinalTerm: {클래스 index: 사라진 시각} - 감시 대상 물건이 사라진 시점
         self.disappear_image = {}  # FinalTerm: {클래스 index: 사라지기 직전 캡처 이미지} - 도난 의심 게시에 증빙으로 첨부
         self.theft_fired = set()   # FinalTerm: 이미 '도난 의심' 처리를 보낸 class index (중복 전송 방지)
+        self.person_was_away = {}  # FinalTerm: {클래스 index: 물건이 사라진 뒤 person이 한 번이라도 자리를 비웠는지}
 
         res = requests.post(self.HOST + '/api-token-auth/', {
             'username': self.username,
@@ -70,6 +77,7 @@ class ChangeDetection:
                     self.disappear_time[i] = datetime.now()
                     self.disappear_image[i] = image.copy()
                     self.theft_fired.discard(i)
+                    self.person_was_away[i] = False
 
             i += 1
 
@@ -88,8 +96,18 @@ class ChangeDetection:
     def _check_theft_timeouts(self, names, detected_current, save_dir):
         """FinalTerm 자유기능(Edge), 신규 메서드.
         사라진 감시 대상 물건마다, person이 화면에 돌아왔는지 / 타임아웃을 넘겼는지 확인한다.
-        - person이 돌아오면: 본인이 직접 치운 것으로 보고 '도난 의심' 취소 (대기열에서 제거)
-        - RETURN_TIMEOUT_SECONDS를 넘기도록 person이 안 돌아오면: '도난 의심' 이벤트로 게시
+
+        FinalTerm 오류 수정(실제 웹캠 테스트 중 발견): 물건이 사라진 바로 그 순간 person이
+        아직 화면에 남아있을 수 있다(들고 일어서는 중 등). 이때 바로 취소해버리면, 물건을 들고
+        자리를 뜨는 정상적인 '도난/분실' 시나리오조차 한 번도 감지되지 않는 문제가 있었다.
+        그래서 "person이 돌아온 것"과 "person이 애초에 한 번도 자리를 비운 적이 없는 것"을
+        구분한다:
+        - person이 한 번이라도 자리를 비웠다가 다시 화면에 돌아오면: 본인이 직접 처리한 것으로
+          보고 즉시 '도난 의심' 취소.
+        - person이 물건이 사라진 뒤로 한 번도 자리를 비운 적이 없다면: GRACE_PERIOD_SECONDS
+          동안만 기다려보고(바로 다음 프레임에 자리를 뜰 수도 있으므로), 그 시간이 지나도록
+          계속 화면에 있었다면 그때 취소한다.
+        - person이 화면에 없는 상태로 RETURN_TIMEOUT_SECONDS를 넘기면: '도난 의심' 이벤트로 게시.
         """
         person_idx = None
         for idx, name in names.items() if isinstance(names, dict) else enumerate(names):
@@ -102,12 +120,23 @@ class ChangeDetection:
         for i in list(self.disappear_time.keys()):
             if i in self.theft_fired:
                 continue
-            if person_present:
-                # 사람이 돌아왔다 -> 본인이 직접 치운 것으로 보고 도난 의심 취소
-                del self.disappear_time[i]
-                del self.disappear_image[i]
-                continue
             elapsed = (now - self.disappear_time[i]).total_seconds()
+
+            if person_present:
+                if self.person_was_away.get(i, False):
+                    # 자리를 비웠다가 돌아왔다 -> 본인이 직접 처리한 것으로 보고 도난 의심 취소
+                    del self.disappear_time[i]
+                    del self.disappear_image[i]
+                    del self.person_was_away[i]
+                elif elapsed >= self.GRACE_PERIOD_SECONDS:
+                    # 물건이 사라진 뒤로 person이 한 번도 자리를 비우지 않았다 -> 도난 상황이 아님
+                    del self.disappear_time[i]
+                    del self.disappear_image[i]
+                    del self.person_was_away[i]
+                # else: 아직 유예시간 이내 -> 자리를 뜨는 중일 수 있으니 섣불리 취소하지 않는다
+                continue
+
+            self.person_was_away[i] = True
             if elapsed >= self.RETURN_TIMEOUT_SECONDS:
                 self.send_theft_alert(names[i], save_dir, self.disappear_image[i], elapsed)
                 self.theft_fired.add(i)

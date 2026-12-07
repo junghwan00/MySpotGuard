@@ -73,11 +73,34 @@ def run_tests():
         assert len(theft_calls2) == 0, "이미 처리된 도난 의심은 중복으로 다시 올라가면 안 됨"
         print("[PASS] 같은 이벤트 중복 전송 방지")
 
-        # 3) 가방이 사라졌지만 person이 바로(timeout 전에) 돌아오면 -> 도난 의심 아님
+        # 3) [FinalTerm 오류 수정 재현] 가방이 사라진 바로 그 프레임에 person이 아직
+        #    화면에 있어도, 유예시간(GRACE_PERIOD_SECONDS) 전에는 바로 취소하면 안 된다.
+        #    (실제 버그: 가방을 들고 일어서는 중이라 person이 한두 프레임 더 보였을 뿐인데,
+        #     예전 로직은 이걸 "애초에 안 비웠다"고 오판해서 도난 의심이 한 번도 발동하지 않았음)
         cd.add(names, make_frame(n, [0, 2]), 'runs/detect/exp', img)   # person + backpack 등장
-        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)     # backpack만 사라짐, person은 그대로 있음
-        assert 2 not in cd.disappear_time, "person이 계속 화면에 있으면애초에 도난 의심 대상이 아니어야 함"
-        print("[PASS] 물건이 사라져도 person이 계속 화면에 있으면 도난 의심 대상 아님")
+        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)     # backpack만 사라짐, person은 아직 화면에
+        assert 2 in cd.disappear_time, "유예시간 전에는 바로 취소하면 안 됨 (실제 겪은 버그 재현)"
+        print("[PASS] 물건 사라진 직후 person이 잠깐 더 보여도 유예시간 전엔 취소 안 함")
+
+        # 3b) person이 그 뒤로도 한 번도 자리를 비우지 않고 유예시간을 넘기면 -> 그때는 취소
+        cd.disappear_time[2] -= timedelta(seconds=cd.GRACE_PERIOD_SECONDS + 1)
+        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)     # person 계속 화면에 있음
+        assert 2 not in cd.disappear_time, "person이 끝까지 안 비우고 유예시간을 넘기면 취소되어야 함"
+        print("[PASS] person이 끝까지 안 비우면 유예시간 후 도난 의심 취소")
+
+        # 3c) [실제 버그 시나리오 end-to-end] 물건이 먼저 사라지고(그 프레임엔 person 아직 있음),
+        #     한 박자 뒤에 person도 같이 사라져서 RETURN_TIMEOUT_SECONDS를 넘기면
+        #     -> '도난 의심'이 반드시 발동해야 한다 (예전 로직에서는 절대 발동하지 않던 경우)
+        cd.add(names, make_frame(n, [0, 1]), 'runs/detect/exp', img)  # person + laptop 등장 (재사용)
+        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)    # laptop만 먼저 사라짐 (person은 아직 있음)
+        assert 1 in cd.disappear_time
+        cd.add(names, make_frame(n, []), 'runs/detect/exp', img)     # 한 박자 뒤에 person도 사라짐
+        cd.disappear_time[1] -= timedelta(seconds=cd.RETURN_TIMEOUT_SECONDS + 1)
+        calls.clear()
+        cd.add(names, make_frame(n, []), 'runs/detect/exp', img)     # 여전히 둘 다 없음 -> timeout 체크
+        theft_calls3c = [c for c in calls if '도난 의심' in c['data'].get('title', '')]
+        assert len(theft_calls3c) == 1, "물건이 먼저 사라지고 person이 한 박자 뒤에 사라지는 실제 시나리오에서도 도난 의심이 발동해야 함"
+        print("[PASS] 물건이 먼저 사라지고 person이 뒤따라 사라지는 실제 시나리오에서도 도난 의심 발동 (버그 재현 테스트)")
 
         # 4) 폰이 사라지고 person도 같이 없어졌다가, timeout 전에 person이 돌아오면 -> 도난 의심 취소
         cd.add(names, make_frame(n, [0, 3]), 'runs/detect/exp', img)   # person + cell phone
