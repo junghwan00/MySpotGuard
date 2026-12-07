@@ -43,12 +43,22 @@ class ChangeDetection:
     # person이 "계속" 화면에 있었다고 확정하기 전에 아래 유예시간만큼은 기다려본다.
     GRACE_PERIOD_SECONDS = 2  # 물건이 사라진 뒤 이 시간 동안은 person이 보여도 섣불리 취소하지 않음
 
+    # FinalTerm 오류 수정(실제 웹캠 테스트 중 발견, 두 번째 버그): 자리를 뜰 때 person이 화면
+    # 가장자리를 지나가면서 YOLO가 한두 프레임만 person을 "깜빡" 오탐/재탐지하는 경우가 실제로
+    # 있었음. 기존 로직은 person이 단 한 프레임이라도 다시 보이면 바로 "돌아왔다"고 판단해
+    # '도난 의심'을 취소해버려서, 실제로는 자리를 비웠는데도 이 노이즈 때문에 번번이 취소되어
+    # 알림이 끝내 발동하지 않는 문제가 있었다. 그래서 person이 "진짜로 돌아온 것"으로 인정하려면
+    # 최소 이 시간 동안은 연속으로 감지되어야 하도록(디바운스) 함.
+    RETURN_CONFIRM_SECONDS = 1  # 이 시간 이상 연속으로 감지돼야 "person이 돌아왔다"로 인정
+
     def __init__(self, names):
         self.result_prev = [0 for i in range(len(names))]
         self.disappear_time = {}   # FinalTerm: {클래스 index: 사라진 시각} - 감시 대상 물건이 사라진 시점
         self.disappear_image = {}  # FinalTerm: {클래스 index: 사라지기 직전 캡처 이미지} - 도난 의심 게시에 증빙으로 첨부
         self.theft_fired = set()   # FinalTerm: 이미 '도난 의심' 처리를 보낸 class index (중복 전송 방지)
         self.person_was_away = {}  # FinalTerm: {클래스 index: 물건이 사라진 뒤 person이 한 번이라도 자리를 비웠는지}
+        self._person_raw_state = False       # FinalTerm: 가장 최근에 관측된 person 유무(원시값, 디바운스 전)
+        self.person_present_since = datetime.now()  # FinalTerm: 위 원시값이 현재 상태로 유지된 시각(디바운스 기준)
 
         res = requests.post(self.HOST + '/api-token-auth/', {
             'username': self.username,
@@ -114,9 +124,21 @@ class ChangeDetection:
             if name == self.PERSON_CLASS:
                 person_idx = idx
                 break
-        person_present = person_idx is not None and detected_current[person_idx] == 1
+        person_raw = person_idx is not None and detected_current[person_idx] == 1
 
         now = datetime.now()
+
+        # FinalTerm 오류 수정(두 번째 버그): person 원시 감지값을 그대로 쓰지 않고,
+        # RETURN_CONFIRM_SECONDS 동안 연속으로 감지된 경우에만 "진짜 돌아옴"으로 인정한다
+        # (화면 가장자리에서의 한두 프레임짜리 오탐/깜빡임으로 인한 섣부른 취소 방지).
+        if person_raw != self._person_raw_state:
+            self._person_raw_state = person_raw
+            self.person_present_since = now
+        if person_raw and (now - self.person_present_since).total_seconds() >= self.RETURN_CONFIRM_SECONDS:
+            person_present = True
+        else:
+            person_present = False
+
         for i in list(self.disappear_time.keys()):
             if i in self.theft_fired:
                 continue

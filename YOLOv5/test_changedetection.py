@@ -78,6 +78,8 @@ def run_tests():
         #    (실제 버그: 가방을 들고 일어서는 중이라 person이 한두 프레임 더 보였을 뿐인데,
         #     예전 로직은 이걸 "애초에 안 비웠다"고 오판해서 도난 의심이 한 번도 발동하지 않았음)
         cd.add(names, make_frame(n, [0, 2]), 'runs/detect/exp', img)   # person + backpack 등장
+        # person이 이미 한참 전부터 화면에 있던 상태로 간주(디바운스용 기준 시각을 과거로 이동)
+        cd.person_present_since -= timedelta(seconds=cd.RETURN_CONFIRM_SECONDS + 1)
         cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)     # backpack만 사라짐, person은 아직 화면에
         assert 2 in cd.disappear_time, "유예시간 전에는 바로 취소하면 안 됨 (실제 겪은 버그 재현)"
         print("[PASS] 물건 사라진 직후 person이 잠깐 더 보여도 유예시간 전엔 취소 안 함")
@@ -102,17 +104,26 @@ def run_tests():
         assert len(theft_calls3c) == 1, "물건이 먼저 사라지고 person이 한 박자 뒤에 사라지는 실제 시나리오에서도 도난 의심이 발동해야 함"
         print("[PASS] 물건이 먼저 사라지고 person이 뒤따라 사라지는 실제 시나리오에서도 도난 의심 발동 (버그 재현 테스트)")
 
-        # 4) 폰이 사라지고 person도 같이 없어졌다가, timeout 전에 person이 돌아오면 -> 도난 의심 취소
+        # 4) [FinalTerm 오류 수정 재현 - 두 번째 버그] 폰이 사라지고 person도 같이 없어졌다가,
+        #    timeout 전에 person이 돌아오면 -> 도난 의심 취소.
+        #    단, 화면 가장자리의 한 프레임짜리 오탐만으로 "돌아왔다"고 판단하면 안 되고
+        #    RETURN_CONFIRM_SECONDS 이상 연속으로 감지돼야 진짜 복귀로 인정한다.
+        #    (실제 버그: person이 자리를 뜨는 순간 가장자리에서 한두 프레임 깜빡 오탐되어,
+        #     이걸 "돌아왔다"고 오판해 매번 취소되는 바람에 도난 의심이 발동하지 않았음)
         cd.add(names, make_frame(n, [0, 3]), 'runs/detect/exp', img)   # person + cell phone
         cd.add(names, make_frame(n, []), 'runs/detect/exp', img)      # 둘 다 사라짐
         assert 3 in cd.disappear_time
         cd.disappear_time[3] -= timedelta(seconds=2)  # 아직 timeout(5초) 전
         calls.clear()
-        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)     # person이 돌아옴 (timeout 전)
+        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)     # person이 '한 프레임' 다시 보임 (깜빡임일 수도 있음)
         theft_calls4 = [c for c in calls if '도난 의심' in c['data'].get('title', '')]
         assert len(theft_calls4) == 0, "timeout 전에 person이 돌아오면 도난 의심이면 안 됨"
-        assert 3 not in cd.disappear_time, "person이 돌아왔으면 대기열에서 제거되어야 함"
-        print("[PASS] timeout 전에 person이 돌아오면 도난 의심 취소")
+        assert 3 in cd.disappear_time, "person이 돌아온 바로 그 프레임만으로는 아직 '진짜 돌아옴'으로 확정하면 안 됨 (화면 가장자리 깜빡임 오탐 방지, 실제 겪은 버그 수정)"
+        # person이 그 뒤로도 RETURN_CONFIRM_SECONDS 이상 계속 화면에 있으면 그때 비로소 '복귀'로 확정되어 취소
+        cd.person_present_since -= timedelta(seconds=cd.RETURN_CONFIRM_SECONDS + 0.5)
+        cd.add(names, make_frame(n, [0]), 'runs/detect/exp', img)
+        assert 3 not in cd.disappear_time, "person이 일정 시간 이상 연속으로 화면에 있으면 비로소 도난 의심 취소되어야 함"
+        print("[PASS] person이 '일정 시간 이상 연속으로' 돌아와야 도난 의심 취소 (한 프레임 깜빡임만으로는 취소 안 함)")
 
     print("\n모든 MySpot Guard 도난 의심 판정 로직 단위 테스트 통과")
 
