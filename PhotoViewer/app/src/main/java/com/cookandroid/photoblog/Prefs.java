@@ -3,6 +3,7 @@ package com.cookandroid.photoblog;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -75,6 +76,43 @@ public final class Prefs {
 
     public boolean isFavorite(int postId) {
         return getFavoriteIds().contains(String.valueOf(postId));
+    }
+
+    // --- FinalTerm 자유기능(Client): "내 자리 지킴이" 지키는 중 On/Off + 지킬 물건 등록 ---
+    private static final String KEY_GUARDING = "guarding_on";
+    private static final String KEY_GUARD_START = "guard_start_millis";
+    private static final String KEY_WATCHED_ITEMS = "watched_items";
+    // Edge(changedetection.py)의 WATCHED_CLASSES와 동일한 기본값
+    private static final Set<String> DEFAULT_WATCHED_ITEMS =
+            new HashSet<>(Arrays.asList("laptop", "backpack", "cell phone"));
+
+    public boolean isGuarding() {
+        return sp.getBoolean(KEY_GUARDING, false);
+    }
+
+    public long getGuardStartMillis() {
+        return sp.getLong(KEY_GUARD_START, 0L);
+    }
+
+    /** "지키기 시작" 버튼을 눌렀을 때 호출 */
+    public void startGuarding() {
+        sp.edit()
+                .putBoolean(KEY_GUARDING, true)
+                .putLong(KEY_GUARD_START, System.currentTimeMillis())
+                .apply();
+    }
+
+    /** "지키기 종료" 버튼을 눌렀을 때 호출 (종료 시각 요약 계산은 호출부에서 getGuardStartMillis()로 처리 후 호출) */
+    public void stopGuarding() {
+        sp.edit().putBoolean(KEY_GUARDING, false).apply();
+    }
+
+    public Set<String> getWatchedItems() {
+        return new HashSet<>(sp.getStringSet(KEY_WATCHED_ITEMS, DEFAULT_WATCHED_ITEMS));
+    }
+
+    public void setWatchedItems(Set<String> items) {
+        sp.edit().putStringSet(KEY_WATCHED_ITEMS, items).apply();
     }
 
     // --- 작성 초안 (증빙 14-4) ---

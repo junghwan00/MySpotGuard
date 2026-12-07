@@ -34,9 +34,12 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,6 +64,7 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
     private CheckBox favoriteFilterCheck;
     private Spinner sortSpinner;
     private Button btnLoadMore;
+    private TextView guardStatusText;  // FinalTerm: "내 자리 지킴이" 상태 표시
 
     private final List<PostItem> allItems = new ArrayList<>();
     private final List<PostItem> displayedItems = new ArrayList<>();
@@ -104,6 +108,7 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
         favoriteFilterCheck = findViewById(R.id.favoriteFilterCheck);
         sortSpinner = findViewById(R.id.sortSpinner);
         btnLoadMore = findViewById(R.id.btnLoadMore);
+        guardStatusText = findViewById(R.id.guardStatusText);  // FinalTerm
 
         ArrayAdapter<String> sortAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, SORT_LABELS);
@@ -128,11 +133,109 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
             syncFromServer(true);
         }));
         findViewById(R.id.btnSearch).setOnClickListener(v -> syncFromServer(true));
+        findViewById(R.id.btnToggleGuard).setOnClickListener(v -> onClickToggleGuard());
+        findViewById(R.id.btnRegisterItems).setOnClickListener(v -> onClickRegisterItems());
         favoriteFilterCheck.setOnCheckedChangeListener((btn, checked) -> refreshDisplayedList());
         btnLoadMore.setOnClickListener(v -> syncFromServer(false));
 
         // 최초 진입: 네트워크 동기화를 시도하되, 실패하면 오프라인 캐시를 보여준다 (#14-3)
         syncFromServer(true);
+        refreshGuardStatusText();  // FinalTerm: "내 자리 지킴이" 상태 표시 초기화
+    }
+
+    // FinalTerm 자유기능(Client, 신규) - "내 자리 지킴이": 지키기 시작/종료 토글.
+    // Edge(changedetection.py)가 실제로 물건 사라짐을 감지하는 것과는 별개로,
+    // 앱에서는 "언제부터 지키기 시작했는지"만 기록해두고, 종료 시점에 그 시간 이후
+    // 서버에 올라온 '도난 의심' 게시글 수를 세어 요약을 보여준다.
+    private void onClickToggleGuard() {
+        if (prefs.isGuarding()) {
+            long guardStart = prefs.getGuardStartMillis();
+            prefs.stopGuarding();
+            refreshGuardStatusText();
+            showTheftSummarySince(guardStart);
+        } else {
+            prefs.startGuarding();
+            refreshGuardStatusText();
+            Toast.makeText(this, "지키기 시작! 자리를 비워도 노트북/가방/폰이 사라지면 감지됩니다.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshGuardStatusText() {
+        Button toggleBtn = findViewById(R.id.btnToggleGuard);
+        if (prefs.isGuarding()) {
+            String startTime = new SimpleDateFormat("HH:mm", Locale.KOREA).format(new Date(prefs.getGuardStartMillis()));
+            guardStatusText.setText("지키는 중 (" + startTime + "부터) · 감시 물건: " + String.join(", ", prefs.getWatchedItems()));
+            toggleBtn.setText("지키기 종료");
+        } else {
+            guardStatusText.setText("지키지 않는 중");
+            toggleBtn.setText("지키기 시작");
+        }
+    }
+
+    // 서버의 기존 검색 기능(#14-1, ApiClient.fetchPage의 search 파라미터)을 그대로 재사용해서
+    // '도난 의심' 제목이 붙은 게시글만 가져온 뒤, 지키기 시작 시각 이후인 것만 클라이언트에서 추려낸다.
+    // (서버에 새 API를 추가하지 않고 기존 검색 API를 재사용 - 계획서의 "공통 기능 재사용" 방향과 일치)
+    private void showTheftSummarySince(long guardStartMillis) {
+        String baseUrl = prefs.getServerAddress();
+        executorService.execute(() -> {
+            ApiClient.PageResult result = ApiClient.fetchPage(baseUrl, null, "도난 의심", "-published_date");
+            handler.post(() -> {
+                if (result.error != null) {
+                    Toast.makeText(this, "지키는 동안의 기록을 불러오지 못했습니다: " + result.error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                List<PostItem> theftEvents = new ArrayList<>();
+                for (PostItem item : result.items) {
+                    long publishedMillis = ApiClient.parseIsoToMillis(item.publishedDate);
+                    if (publishedMillis >= guardStartMillis) {
+                        theftEvents.add(item);
+                    }
+                }
+                StringBuilder message = new StringBuilder();
+                if (theftEvents.isEmpty()) {
+                    message.append("지키는 동안 이상 없었습니다. 도난 의심 기록이 없어요.");
+                } else {
+                    message.append("지키는 동안 도난 의심 ").append(theftEvents.size()).append("건 감지됨:\n\n");
+                    for (PostItem item : theftEvents) {
+                        message.append("· ").append(item.title).append(" (").append(item.text).append(")\n");
+                    }
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle("지키기 종료 - 결과 요약")
+                        .setMessage(message.toString())
+                        .setPositiveButton("확인", null)
+                        .show();
+            });
+        });
+    }
+
+    // FinalTerm 자유기능(Client, 신규): 지킬 물건(노트북/가방/폰) 등록 화면.
+    // Edge의 WATCHED_CLASSES와 동일한 3종류 중에서, 내가 실제로 지킬 물건만 골라
+    // 지키는 중 상태 문구에 표시한다 (로컬 설정 - Edge는 세 종류를 항상 감시하지만,
+    // 어떤 것을 "내가 신경 쓰는 물건"으로 볼지는 사용자가 고를 수 있게 함).
+    private void onClickRegisterItems() {
+        String[] itemKeys = {"laptop", "backpack", "cell phone"};
+        String[] itemLabels = {"노트북 (laptop)", "가방 (backpack)", "핸드폰 (cell phone)"};
+        Set<String> current = prefs.getWatchedItems();
+        boolean[] checked = new boolean[itemKeys.length];
+        for (int i = 0; i < itemKeys.length; i++) {
+            checked[i] = current.contains(itemKeys[i]);
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("지킬 물건 등록")
+                .setMultiChoiceItems(itemLabels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setNegativeButton("취소", null)
+                .setPositiveButton("저장", (dialog, which) -> {
+                    Set<String> selected = new HashSet<>();
+                    for (int i = 0; i < itemKeys.length; i++) {
+                        if (checked[i]) selected.add(itemKeys[i]);
+                    }
+                    prefs.setWatchedItems(selected);
+                    refreshGuardStatusText();
+                    Toast.makeText(this, "지킬 물건이 저장되었습니다.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     // #7,#8,#9 Server/Client 연동 테스트 + #14-1 검색/정렬/페이지네이션 + #14-3 오프라인 캐시

@@ -303,6 +303,16 @@ public final class ApiClient {
         return result;
     }
 
+    // --- FinalTerm 자유기능(Client): "지키기 종료" 시 도난 의심 로그 요약을 위한 날짜 파싱 ---
+    // 순수 함수로 분리: 안드로이드 프레임워크 없이도 로컬 JUnit(app/src/test)에서 바로 테스트 가능.
+    public static long parseIsoToMillis(String iso) {
+        try {
+            return java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli();
+        } catch (Exception e) {
+            return -1L;
+        }
+    }
+
     private static void writeFormField(DataOutputStream out, String boundary, String name, String value) throws IOException {
         out.writeBytes("--" + boundary + "\r\n");
         out.writeBytes("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n");
