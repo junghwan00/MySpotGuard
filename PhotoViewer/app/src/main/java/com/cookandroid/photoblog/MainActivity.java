@@ -141,6 +141,12 @@ public class MainActivity extends AppCompatActivity implements ImageAdapter.List
         // 최초 진입: 네트워크 동기화를 시도하되, 실패하면 오프라인 캐시를 보여준다 (#14-3)
         syncFromServer(true);
         refreshGuardStatusText();  // FinalTerm: "내 자리 지킴이" 상태 표시 초기화
+        // 앱을 껐다 켰을 때도 "지키는 중"이었다면 필터를 다시 걸어준다
+        // (SharedPreferences에 저장된 지키기 상태가 재실행 후에도 유지되므로).
+        if (prefs.isGuarding()) {
+            searchInput.setText("도난 의심");
+            syncFromServer(true);
+        }
     }
 
     // FinalTerm 자유기능(Client, 신규) - "내 자리 지킴이": 지키기 시작/종료 토글.
