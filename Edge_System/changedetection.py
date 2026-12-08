@@ -25,7 +25,26 @@ class ChangeDetection:
     result_prev = []
     HOST = os.environ.get('PHOTOBLOG_HOST', 'http://127.0.0.1:8000')  # 로컬 기본값, 클라우드 테스트 시 run_detect_cloud.command가 덮어씀
     username = 'admin'
-    password = '123456'
+
+    # FinalTerm 보안 수정: 예전에는 관리자 비밀번호가 저장소에 평문으로 커밋되어 있었다.
+    # 환경변수(EDGE_ADMIN_PASSWORD) 또는 gitignore된 admin_password.txt에서 읽어오도록 분리했다.
+    @staticmethod
+    def _get_admin_password():
+        env_pw = os.environ.get('EDGE_ADMIN_PASSWORD')
+        if env_pw:
+            return env_pw.strip()
+        pw_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'admin_password.txt')
+        if os.path.exists(pw_path):
+            with open(pw_path, 'r', encoding='utf-8') as f:
+                pw = f.read().strip()
+                if pw:
+                    return pw
+        raise RuntimeError(
+            "Service 로그인 비밀번호가 설정되지 않았습니다. 환경변수 EDGE_ADMIN_PASSWORD를 설정하거나 "
+            "admin_password.txt 파일에 비밀번호를 넣어주세요."
+        )
+
+    password = _get_admin_password.__func__()
     token = ''
     title = ''
     text = ''

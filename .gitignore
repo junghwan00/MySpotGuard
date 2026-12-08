@@ -19,6 +19,7 @@ Service_System/server.log
 .DS_Store
 **/.DS_Store
 Edge_System/discord_webhook.txt
+Edge_System/admin_password.txt
 
 # Edge_System runtime
 Edge_System/venv/

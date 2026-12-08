@@ -60,8 +60,11 @@ Android Studio로 `Client_System/` 폴더 열기 → 에뮬레이터 또는 실�
 |---|---|---|
 | `PHOTOBLOG_HOST` | Edge_System (YOLOv5) | Service API 주소. 기본값 `http://127.0.0.1:8000`. 클라우드로 보내려면 `https://junghwan.pythonanywhere.com`로 설정 |
 | `DISCORD_WEBHOOK_URL` | Edge_System (YOLOv5) | "도난 의심" 발생 시 실시간 알림을 보낼 Discord 웹훅 URL. 설정 안 해도 다른 기능은 정상 동작(알림만 생략) |
+| `EDGE_ADMIN_PASSWORD` | Edge_System (YOLOv5) | Service 로그인(Token 발급)용 admin 계정 비밀번호. 필수 — 설정하지 않으면 Edge 실행 시 에러. 설정 안 하고 로컬에서 테스트하려면 `Edge_System/admin_password.txt`(gitignore됨) 파일에 비밀번호를 적어도 됨 |
+| `DJANGO_SECRET_KEY` | Service_System (Django) | Django `SECRET_KEY`. 필수 — 설정하지 않으면 서버 실행 시 에러. 설정 안 하고 로컬에서 테스트하려면 `Service_System/mysite/secret_key.txt`(gitignore됨) 파일에 값을 적어도 됨 |
 
-둘 다 선택 사항이며, 설정하지 않으면 로컬 기준 기본값으로 동작합니다.
+`PHOTOBLOG_HOST`, `DISCORD_WEBHOOK_URL`은 선택 사항(설정 안 하면 기본값/생략으로 동작)이고,
+`EDGE_ADMIN_PASSWORD`, `DJANGO_SECRET_KEY`는 필수 값이며 값 자체는 커밋하지 않습니다.
 
 ## 서비스 URL / AI 활용 기록
 
