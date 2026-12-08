@@ -225,3 +225,4 @@ ADMIN_CREDENTIALS.txt
 db.sqlite3
 test_photo.jpg
 server.log
+mysite/secret_key.txt

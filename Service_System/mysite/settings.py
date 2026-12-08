@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,7 +21,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-of3ij*#ideq(9y+_#hdr5u=&b@_3jr_hnsp(#y+e*dpd_m*!hr'
+# FinalTerm 보안 수정: 예전에는 SECRET_KEY가 저장소에 평문으로 커밋되어 있었다.
+# 환경변수(DJANGO_SECRET_KEY) 또는 gitignore된 mysite/secret_key.txt에서 읽어오도록 분리했고,
+# 과거 커밋에 남아있던 값은 이미 노출된 것으로 간주해 폐기하고 새 값으로 교체했다.
+def _get_secret_key():
+    env_key = os.environ.get('DJANGO_SECRET_KEY')
+    if env_key:
+        return env_key.strip()
+    key_path = BASE_DIR / 'mysite' / 'secret_key.txt'
+    if key_path.exists():
+        k = key_path.read_text(encoding='utf-8').strip()
+        if k:
+            return k
+    raise RuntimeError(
+        "SECRET_KEY가 설정되지 않았습니다. 환경변수 DJANGO_SECRET_KEY를 설정하거나 "
+        "mysite/secret_key.txt 파일에 키를 넣어주세요."
+    )
+
+
+SECRET_KEY = _get_secret_key()
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
