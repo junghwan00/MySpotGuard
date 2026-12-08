@@ -1,6 +1,8 @@
 import os
 import cv2
 import pathlib
+import platform
+import subprocess
 import requests
 from datetime import datetime
 import discord_notify
@@ -207,4 +209,24 @@ class ChangeDetection:
         """
         self.title = '도난 의심: ' + class_name + self.STUDENT_ID_SUFFIX
         self.text = '{0} 사라짐 감지 후 {1:.1f}초간 person 미귀환'.format(class_name, elapsed_seconds)
+        self.play_local_alert_sound()
         self.send(save_dir, image)
+
+    def play_local_alert_sound(self):
+        """FinalTerm 자유기능(Edge), 신규 메서드.
+        핸드폰이 곁에 없거나 Discord 알림을 놓쳐도, '도난 의심'이 발생한 그 순간
+        Edge(맥북) 스피커로 즉시 알 수 있도록 로컬 알림음을 재생한다.
+        기존 도난 판정/게시(send_theft_alert -> send) 로직과는 완전히 독립적인
+        추가 기능이라, 이 함수가 실패해도(예: 소리 장치 없음) 판정/게시 자체에는
+        영향을 주지 않는다 (예외를 여기서 전부 삼킴).
+        """
+        try:
+            if platform.system() == 'Darwin':
+                subprocess.Popen(
+                    ['afplay', '/System/Library/Sounds/Sosumi.aiff'],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+            else:
+                print('[MySpot Guard] 로컬 알림음은 현재 macOS(afplay)만 지원함 (무시)')
+        except Exception as e:
+            print('[MySpot Guard] 로컬 알림음 재생 실패(무시):', e)

@@ -16,4 +16,5 @@ urlpatterns = [
     path('api_root/', include(router.urls)),
     path('api_root/login/', obtain_auth_token, name='api_login'),
     path('api_root/me/', views.me, name='api_me'),
+    path('api_root/theft_stats/', views.theft_stats, name='api_theft_stats'),
 ]
