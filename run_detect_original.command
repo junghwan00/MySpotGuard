@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")/YOLOv5"
+cd "$(dirname "$0")/Edge_System"
 source venv/bin/activate
 echo "=== YOLOv5 변경 없는 기본 상태 detect.py 실행 ==="
 rm -rf runs/detect/exp_original

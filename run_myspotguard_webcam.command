@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")/YOLOv5"
+cd "$(dirname "$0")/Edge_System"
 source venv/bin/activate
 echo "=== MySpot Guard: 웹캠으로 소지품 도난/분실 감지 실행 (Edge) ==="
 echo "노트북/가방/핸드폰 중 하나를 화면에 뒀다가, 그 물건과 함께 본인(person)도"

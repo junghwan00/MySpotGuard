@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")/YOLOv5"
+cd "$(dirname "$0")/Edge_System"
 source venv/bin/activate
 echo "=== YOLOv5 -> PythonAnywhere 클라우드 전송 테스트 ==="
 export PHOTOBLOG_HOST="https://junghwan.pythonanywhere.com"

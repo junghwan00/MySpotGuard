@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")/YOLOv5"
+cd "$(dirname "$0")/Edge_System"
 source venv/bin/activate
 echo "=== MySpot Guard: 웹캠 + 클라우드(PythonAnywhere) 단계 연결 증빙용 실행 (Edge) ==="
 echo "이 스크립트는 webcam(본인 입력)으로 감지하되, 게시 API를 로컬이 아니라"

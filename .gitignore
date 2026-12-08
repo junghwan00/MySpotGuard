@@ -1,27 +1,27 @@
 
-# --- Android (PhotoViewer) ---
-PhotoViewer/build/
-PhotoViewer/app/build/
-PhotoViewer/.gradle/
-PhotoViewer/.idea/
-PhotoViewer/local.properties
-PhotoViewer/.cxx/
-PhotoViewer/*.iml
-PhotoViewer/app/*.iml
+# --- Android (Client_System) ---
+Client_System/build/
+Client_System/app/build/
+Client_System/.gradle/
+Client_System/.idea/
+Client_System/local.properties
+Client_System/.cxx/
+Client_System/*.iml
+Client_System/app/*.iml
 
-# PhotoBlogServer runtime/venv
-PhotoBlogServer/venv/
-PhotoBlogServer/db.sqlite3
-PhotoBlogServer/media/images/2026/
-PhotoBlogServer/server.log
+# Service_System runtime/venv
+Service_System/venv/
+Service_System/db.sqlite3
+Service_System/media/images/2026/
+Service_System/server.log
 
 # macOS
 .DS_Store
 **/.DS_Store
-YOLOv5/discord_webhook.txt
+Edge_System/discord_webhook.txt
 
-# YOLOv5 runtime
-YOLOv5/venv/
-YOLOv5/runs/
-YOLOv5/__pycache__/
+# Edge_System runtime
+Edge_System/venv/
+Edge_System/runs/
+Edge_System/__pycache__/
 **/__pycache__/

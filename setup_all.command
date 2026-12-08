@@ -2,7 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 echo "=== [1/4] PhotoBlogServer venv 생성 ==="
-cd PhotoBlogServer
+cd Service_System
 rm -rf venv
 python3 -m venv venv
 source venv/bin/activate
@@ -15,7 +15,7 @@ deactivate
 cd ..
 
 echo "=== [3/4] YOLOv5 venv 생성 ==="
-cd YOLOv5
+cd Edge_System
 rm -rf venv
 python3 -m venv venv
 source venv/bin/activate
