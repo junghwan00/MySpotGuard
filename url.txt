@@ -1,0 +1,7 @@
+서비스 URL (PythonAnywhere, 채점 종료 시까지 유지 예정)
+https://junghwan.pythonanywhere.com
+
+- 게시글 목록(/, 블로그 화면)과 REST API(/api_root/Post/)는 로그인 없이 조회 가능합니다.
+- 새 글 작성/수정/삭제, Django 관리자(/admin/) 접근에는 로그인이 필요하며,
+  해당 계정은 관리 목적의 superuser라 본 파일에는 올리지 않았습니다.
+  구두 확인 등에서 로그인 확인이 필요하면 그 자리에서 별도로 안내하겠습니다.
